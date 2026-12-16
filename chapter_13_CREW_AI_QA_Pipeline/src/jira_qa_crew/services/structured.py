@@ -8,6 +8,7 @@ costs another full request and can loop, whereas parsing is bounded and free.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from typing import Any, TypeVar
@@ -16,12 +17,60 @@ from pydantic import BaseModel, ValidationError
 
 from ..exceptions import StructuredOutputError
 from ..logging_utils import get_logger
+from ..models import AutomationReadiness, PlaywrightBundle
 
 logger = get_logger("services.structured")
 
 T = TypeVar("T", bound=BaseModel)
 
 _FENCE = re.compile(r"```(?:json|JSON)?\s*(.*?)```", re.DOTALL)
+
+
+def recover_rejected_playwright(exc: Exception) -> PlaywrightBundle | None:
+    """Recover only a complete, schema-valid final-stage provider generation.
+
+    Providers can return a structured error body or embed its Python dict repr
+    in an exception message. Literal control characters inside JSON strings are
+    accepted without modifying the generated code. No code is executed.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        bodies = [getattr(current, "body", None)]
+        text = str(current)
+        if "json_validate_failed" in text and len(text) <= 500_000:
+            start = text.find("{")
+            if start >= 0:
+                try:
+                    bodies.append(ast.literal_eval(text[start:]))
+                except (ValueError, SyntaxError, MemoryError, RecursionError):
+                    pass
+        for body in bodies:
+            if not isinstance(body, dict):
+                continue
+            error = body.get("error", body)
+            if not isinstance(error, dict) or error.get("code") != "json_validate_failed":
+                continue
+            generated = error.get("failed_generation")
+            if not isinstance(generated, str) or len(generated) > 500_000:
+                continue
+            try:
+                data = json.loads(generated, strict=False)
+                if not isinstance(data, dict):
+                    continue
+                bundle = PlaywrightBundle.model_validate(data)
+            except (ValueError, ValidationError, RecursionError):
+                continue
+            if not bundle.files or any(not f.path.strip() or not f.content.strip() for f in bundle.files):
+                continue
+            # The provider rejected this generation and the code was not run.
+            # Never retain an unverified claim that it is ready to execute.
+            if bundle.readiness == AutomationReadiness.READY:
+                bundle.readiness = AutomationReadiness.NEEDS_CONFIGURATION
+            return bundle
+        current = current.__cause__ or current.__context__
+    return None
 
 
 def _candidate_payloads(raw: str) -> list[str]:

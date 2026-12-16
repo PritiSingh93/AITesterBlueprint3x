@@ -6,6 +6,7 @@ quality, and never make a paid request.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -17,6 +18,7 @@ from jira_qa_crew.exceptions import (
     JiraTransientError,
 )
 from jira_qa_crew.models import (
+    AutomationReadiness,
     JiraIssue,
     ProviderSource,
     StageState,
@@ -303,6 +305,86 @@ def test_a_ticket_is_never_successful_without_its_outputs(config, stub_crew) -> 
 
 
 # -- partial results --------------------------------------------------------
+
+
+def test_provider_rejected_playwright_json_can_be_recovered(
+    config, stub_crew, fake_task_output, payload, plan, suite, bundle
+) -> None:
+    stub_crew["completed_before_failure"] = [
+        fake_task_output(pydantic=payload),
+        fake_task_output(pydantic=plan),
+        fake_task_output(pydantic=suite),
+    ]
+    # Model-generated code may contain literal newlines inside JSON strings.
+    generated = json.dumps(bundle.model_dump(mode="json")).replace("\\n", "\n")
+    error = {"error": {"code": "json_validate_failed", "failed_generation": generated}}
+    stub_crew["raises"] = RuntimeError(f"Error code: 400 - {error}")
+
+    result = run_pipeline(["QATEST-7"], config=config, gateway=StubGateway()).results[0]
+
+    assert result.outcome is TicketOutcome.COMPLETED_WITH_WARNINGS
+    assert result.playwright == bundle
+    assert any(i.code == "provider_json_recovered" for i in result.validation_issues)
+    assert result.stages[-1].state is StageState.WARNING
+
+
+def test_recovery_handles_wrapped_provider_body_and_downgrades_ready(
+    config, stub_crew, fake_task_output, payload, plan, suite, bundle
+) -> None:
+    bundle.readiness = AutomationReadiness.READY
+    provider_error = RuntimeError("provider rejected output")
+    provider_error.body = {
+        "error": {
+            "code": "json_validate_failed",
+            "failed_generation": bundle.model_dump_json(),
+        }
+    }
+    wrapped = RuntimeError("wrapped provider failure")
+    wrapped.__cause__ = provider_error
+    stub_crew["completed_before_failure"] = [
+        fake_task_output(pydantic=payload),
+        fake_task_output(pydantic=plan),
+        fake_task_output(pydantic=suite),
+    ]
+    stub_crew["raises"] = wrapped
+
+    result = run_pipeline(["QATEST-7"], config=config, gateway=StubGateway()).results[0]
+
+    assert result.playwright is not None
+    assert result.playwright.readiness is AutomationReadiness.NEEDS_CONFIGURATION
+    assert result.outcome is TicketOutcome.COMPLETED_WITH_WARNINGS
+
+
+@pytest.mark.parametrize("generated", ["{broken", "{}", '{"files": []}'])
+def test_invalid_rejected_playwright_output_stays_partial(
+    config, stub_crew, fake_task_output, payload, plan, suite, generated
+) -> None:
+    stub_crew["completed_before_failure"] = [
+        fake_task_output(pydantic=payload),
+        fake_task_output(pydantic=plan),
+        fake_task_output(pydantic=suite),
+    ]
+    error = {"error": {"code": "json_validate_failed", "failed_generation": generated}}
+    stub_crew["raises"] = RuntimeError(f"Error code: 400 - {error}")
+
+    result = run_pipeline(["QATEST-7"], config=config, gateway=StubGateway()).results[0]
+
+    assert result.outcome is TicketOutcome.PARTIAL
+    assert result.playwright is None
+    assert "JSON" in result.error
+
+
+def test_rejected_nonfinal_stage_is_not_recovered_as_playwright(
+    config, stub_crew, fake_task_output, payload, bundle
+) -> None:
+    stub_crew["completed_before_failure"] = [fake_task_output(pydantic=payload)]
+    error = {"error": {"code": "json_validate_failed", "failed_generation": bundle.model_dump_json()}}
+    stub_crew["raises"] = RuntimeError(f"Error code: 400 - {error}")
+
+    result = run_pipeline(["QATEST-7"], config=config, gateway=StubGateway()).results[0]
+
+    assert result.outcome is TicketOutcome.PARTIAL
+    assert result.playwright is None
 
 
 def test_work_finished_before_a_failure_is_kept(

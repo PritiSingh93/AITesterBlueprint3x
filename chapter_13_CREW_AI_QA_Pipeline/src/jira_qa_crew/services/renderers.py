@@ -435,6 +435,7 @@ def render_run_summary_md(run: RunResult) -> str:
         f"- Tickets requested: {len(run.requested_tickets)}",
         f"- Completed: {len(run.completed)}",
         f"- Completed with warnings: {len(run.with_warnings)}",
+        f"- Partial: {len(run.partial)}",
         f"- Failed: {len(run.failed)}",
         "",
         "| Ticket | Outcome | Source | Automation | Tests | Coverage | Duration |",

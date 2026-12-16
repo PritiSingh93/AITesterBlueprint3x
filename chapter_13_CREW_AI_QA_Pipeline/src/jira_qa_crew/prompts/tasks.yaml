@@ -127,6 +127,10 @@ playwright:
     tests/$ticket_slug.spec.ts, and a page object or fixture file when it genuinely
     improves maintainability.
 
+    The response must be valid JSON, not Markdown. Escape all newlines, double
+    quotes and backslashes inside each file's content string according to JSON
+    syntax; do not put literal line breaks inside a JSON string.
+
     The code must:
       - import { test, expect } from '@playwright/test';
       - group with test.describe and narrate with test.step

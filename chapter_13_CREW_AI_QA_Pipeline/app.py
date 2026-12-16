@@ -97,6 +97,7 @@ def main() -> None:
                 label=(
                     f"Done: {len(run.completed)} completed, "
                     f"{len(run.with_warnings)} with warnings, "
+                    f"{len(run.partial)} partial, "
                     f"{len(run.failed)} failed"
                 ),
                 state="complete" if run.successful else "error",

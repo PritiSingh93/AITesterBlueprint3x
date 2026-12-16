@@ -10,6 +10,7 @@ import concurrent.futures
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from ..config import AppConfig, get_config
 from ..crew.callbacks import STAGE_NAMES, ProgressTracker
@@ -40,7 +41,7 @@ from ..models import (
 )
 from . import validation
 from .artifacts import new_run_id, persist_run
-from .structured import extract_model
+from .structured import extract_model, recover_rejected_playwright
 from .traceability import build_coverage
 
 logger = get_logger("services.pipeline")
@@ -100,10 +101,11 @@ def run_pipeline(
             )
 
     logger.info(
-        "Run %s finished: %s completed, %s with warnings, %s failed",
+        "Run %s finished: %s completed, %s with warnings, %s partial, %s failed",
         run.run_id,
         len(run.completed),
         len(run.with_warnings),
+        len(run.partial),
         len(run.failed),
     )
     return run
@@ -150,6 +152,7 @@ def _process_ticket(
     ticket_crew = None
     crew_error = ""
     crew_error_detail = ""
+    recovered_playwright = False
     outputs: list = []
     try:
         ticket_crew = build_ticket_crew(
@@ -174,6 +177,14 @@ def _process_ticket(
         # provider's own words too: when the guess is wrong, this is the only
         # thing that shows it, and a finished run leaves no other trace.
         crew_error_detail = redact(exc)[:2000]
+        outputs = _salvage_outputs(ticket_crew)
+        if len(outputs) == 3:
+            recovered = recover_rejected_playwright(exc)
+            if recovered is not None:
+                outputs.append(SimpleNamespace(pydantic=recovered))
+                recovered_playwright = True
+                crew_error = ""
+                crew_error_detail = ""
 
     # A later stage failing does not invalidate the stages that already
     # finished. Their output is real work the user paid for, so it is kept and
@@ -192,6 +203,14 @@ def _process_ticket(
 
     # 3. Recover and validate whichever stages did produce output.
     issues: list[ValidationIssue] = []
+    if recovered_playwright:
+        issues.append(ValidationIssue(
+            stage="playwright",
+            severity=Severity.WARNING,
+            code="provider_json_recovered",
+            message="The provider rejected the JSON; its generated Playwright output "
+            "was recovered and requires human review before use.",
+        ))
     analysis = plan = suite = bundle = None
     stage_error = ""
 
@@ -295,6 +314,7 @@ _RATE_LIMITED = ("rate limit", "429", "too many requests")
 _AUTH_FAILED = ("401", "invalid api key", "invalid_api_key", "unauthorized")
 _FORBIDDEN = ("403", "error code: 1010", "cloudflare", "forbidden")
 _TOOL_CALL_REJECTED = ("tool_use_failed", "tool call validation failed")
+_JSON_REJECTED = ("json_validate_failed", "failed to generate json")
 
 
 def explain_crew_failure(exc: Exception) -> str:
@@ -382,6 +402,13 @@ def explain_crew_failure(exc: Exception) -> str:
             "The model wrapped its answer in a tool call the provider would not "
             "accept, so the provider discarded the answer. The text it generated "
             "is under Run Details. Re-running the ticket usually clears it."
+        )
+
+    if any(token in lowered for token in _JSON_REJECTED):
+        return (
+            "The model provider could not generate valid JSON for this stage. "
+            "Earlier stages are kept. Retry the ticket or use a model with "
+            "stronger structured-output support; see Run Details for the provider error."
         )
 
     if any(token in lowered for token in _FORBIDDEN):

@@ -91,16 +91,18 @@ def test_playwright_markdown_flags_a_scaffold(bundle) -> None:
 def test_run_summary_counts_outcomes() -> None:
     run = RunResult(
         run_id="RUN-1",
-        requested_tickets=["A-1", "A-2"],
+        requested_tickets=["A-1", "A-2", "A-3"],
         results=[
             TicketResult(ticket_key="A-1", outcome=TicketOutcome.COMPLETED),
             TicketResult(
                 ticket_key="A-2", outcome=TicketOutcome.FAILED, error="boom"
             ),
+            TicketResult(ticket_key="A-3", outcome=TicketOutcome.PARTIAL),
         ],
     )
     out = render_run_summary_md(run)
 
     assert "Completed: 1" in out
+    assert "Partial: 1" in out
     assert "Failed: 1" in out
     assert "boom" in out
