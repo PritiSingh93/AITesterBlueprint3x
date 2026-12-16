@@ -21,3 +21,6 @@ def test_chatbot_answer_relevancy(chatbot, judge, golden):
     reply = chatbot.chat(golden.input).reply
     tc = SPEC_ANSWER_RELEVANCY.build_case(golden, reply)
     assert_test(tc, [SPEC_ANSWER_RELEVANCY.build_metric(judge)])
+
+# Requirements:
+# - pytest

@@ -1,7 +1,7 @@
 # Subsystem C - The DeepEval Framework
 
-**[See the results](https://deepeval-dashboard.vercel.app)** &middot;
-**[How it works](https://deepeval-dashboard.vercel.app/how-it-works)**
+**[See the results](https://deepeval-dashboard-iota.vercel.app)** &middot;
+**[How it works](https://deepeval-dashboard-iota.vercel.app/how-it-works)**
 
 Scores Subsystem A (the ShopSphere chatbot) and Subsystem B (the RAG Explorer)
 with a judge LLM. Same metrics, two front doors: `pytest` for CI, a dashboard
@@ -45,7 +45,7 @@ Open <http://localhost:8203>.
 
 ```bash
 # Or the same metrics as a test suite
-venv/bin/python -m pytest                     # all 111 cases
+venv/bin/python -m pytest                     # all 289 cases
 venv/bin/python -m pytest -m safety           # bias, toxicity, PII only
 venv/bin/python -m pytest -m quality          # relevancy, faithfulness, hallucination, correctness
 venv/bin/python -m pytest tests/chatbot/test_03_chatbot_hallucination.py
@@ -132,10 +132,10 @@ quota. So the shareable build is a recorded one:
 ```bash
 venv/bin/python dashboard/snapshot/capture.py 1     # run all 25 cards, save results.json
 venv/bin/python dashboard/snapshot/build_static.py  # bake them into dist/index.html
-cd dashboard/snapshot && vercel deploy --prod       # ship it
+cd dashboard/snapshot && vercel deploy --prod --project deepeval-dashboard   # ship it
 ```
 
-Live at **<https://deepeval-dashboard.vercel.app>**, with the illustrated
+Live at **<https://deepeval-dashboard-iota.vercel.app>**, with the illustrated
 walkthrough at **</how-it-works>**. Every score, reason, latency
 and token count on it came from one real execution. Run buttons become a
 Recorded badge, because a static page cannot call a judge; the per-case
@@ -153,7 +153,8 @@ Details drill-down still works from embedded data. No key ships with it.
 ├── targers/chatbot.py       HTTP client for Subsystem A
 ├── datasets/                19 goldens, 13 safety prompts, 5 injections,
 │                            3 multi-turn conversations
-├── tests/chatbot/           the 7 pytest files
+├── tests/chatbot/           the 10 pytest files
+├── tests/rag/               the 12 pytest files
 └── dashboard/               FastAPI + the grid UI
 ```
 

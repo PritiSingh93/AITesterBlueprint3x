@@ -151,7 +151,7 @@ page = f'''<!doctype html>
     Run buttons are replaced by a Recorded badge &mdash; everything else, including the
     per-case Details, is the real output.
     <a href="/how-it-works">Read how the framework works</a>, or
-    <a href="https://github.com/PramodDutta/AITesterBlueprint3x/tree/main/chapter_16_DeepEval_Framwork">clone
+    <a href="https://github.com/PritiSingh93/AITesterBlueprint3x/tree/main/chapter_16_DeepEval_Framework">clone
     the repo</a> to run it live.
   </div>
 
@@ -273,7 +273,7 @@ if EXPLAINER_SRC.exists():
      align-items:center;font-family:var(--sans);font-size:14px">
   <strong style="font-weight:600">DeepEval Framework</strong>
   <a href="/" style="color:var(--blue);text-decoration:none">&larr; the dashboard</a>
-  <a href="https://github.com/PramodDutta/AITesterBlueprint3x/tree/main/chapter_16_DeepEval_Framwork"
+  <a href="https://github.com/PritiSingh93/AITesterBlueprint3x/tree/main/chapter_16_DeepEval_Framework"
      style="color:var(--blue);text-decoration:none;margin-left:auto">source on GitHub</a>
 </div>'''
     wrapped = (
