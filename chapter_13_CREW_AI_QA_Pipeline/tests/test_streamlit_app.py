@@ -106,9 +106,11 @@ def _sidebar_labels(at: AppTest) -> str:
 
 
 def test_configured_subsystems_show_a_green_indicator(configured) -> None:
-    labels = _sidebar_labels(run_app())
-    assert "🟢  **LLM** · Ready" in labels
+    at = run_app()
+    labels = _sidebar_labels(at)
+    assert "🟢  **LLM** · Configured" in labels
     assert "🟢  **Jira REST** · Ready" in labels
+    assert any("not verified" in caption.value for caption in at.caption)
 
 
 def test_missing_required_llm_shows_red(monkeypatch: pytest.MonkeyPatch) -> None:

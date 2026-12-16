@@ -101,6 +101,9 @@ def test_401_blames_the_key() -> None:
     )
     assert "rejected the API key" in message
     assert "LLM_API_KEY" in message
+    assert "LLM_BASE_URL" in message
+    assert "Streamlit Community Cloud" in message
+    assert "Secrets" in message
 
 
 def test_a_rejected_tool_call_is_explained_not_dumped() -> None:

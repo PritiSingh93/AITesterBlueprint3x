@@ -345,6 +345,14 @@ can reach a real Jira site. The four agents still run for real, so a model key i
    No `JIRA_*` keys. Demo mode does not need them, and their absence is what keeps a public
    URL away from your Jira site.
 
+If the app reports that the model provider rejected the API key, edit **Manage app → Settings →
+Secrets** in Streamlit Community Cloud, replace `LLM_API_KEY` with a valid key for the provider
+specified by `LLM_MODEL` and `LLM_BASE_URL`, and save. For the Groq example above, create a Groq
+key and keep the Groq URL. Restart the app if necessary and retry. A green **LLM · Configured**
+only means a model and key are present; it does not verify the key. Vercel hosts the landing page,
+so changing Vercel environment variables or your local `.env` will not update Streamlit's secrets.
+Never paste keys into source files, screenshots, or chat. Revoke any key that has been exposed.
+
 The sidebar and the ticket box name the available sample tickets, so a visitor does not have
 to guess a key.
 

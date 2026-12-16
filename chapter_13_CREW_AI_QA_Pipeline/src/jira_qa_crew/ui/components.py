@@ -213,10 +213,12 @@ def _short_host(url: str) -> str:
 
 
 def _subsystem(
-    title: str, status: str, rows: list[tuple[str, str]], hint: str = ""
+    title: str, status: str, rows: list[tuple[str, str]], hint: str = "",
+    label_override: str = "",
 ) -> None:
     """One collapsible subsystem: status in the header, detail on click."""
     icon, label = _STATUS[status]
+    label = label_override or label
     with st.expander(f"{icon}  **{title}** · {label}", expanded=False):
         st.markdown(
             f'<div class="qa-cfg-body">{_detail_rows(rows)}</div>',
@@ -261,7 +263,13 @@ def render_config_status(config: AppConfig) -> None:
                 ("Key", mask(config.llm.api_key) if config.llm.api_key else ""),
                 ("Temp", str(config.llm.temperature)),
             ],
-            hint="" if readiness["llm"] else "Set LLM_MODEL and LLM_API_KEY in .env",
+            hint=(
+                "Model and key are present; provider credentials are not verified "
+                "until a request is made."
+                if readiness["llm"]
+                else "Set LLM_MODEL and LLM_API_KEY in Streamlit Secrets or .env."
+            ),
+            label_override="Configured" if readiness["llm"] else "",
         )
         _subsystem(
             "Jira REST",
@@ -310,7 +318,8 @@ def render_config_status(config: AppConfig) -> None:
             offer = f" Try {', '.join(keys)}." if keys else ""
             st.warning(
                 "DEMO MODE is on. Tickets are read from local sample files, not "
-                f"from Jira, and every artifact is labelled FIXTURE.{offer}",
+                "from Jira, and every artifact is labelled FIXTURE. The LLM "
+                f"still requires a valid API key.{offer}",
                 icon="🧪",
             )
 

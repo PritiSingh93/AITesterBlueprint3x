@@ -372,7 +372,9 @@ def explain_crew_failure(exc: Exception) -> str:
     if any(token in lowered for token in _AUTH_FAILED):
         return (
             "The model provider rejected the API key. Check LLM_API_KEY and "
-            "LLM_BASE_URL in .env."
+            "LLM_BASE_URL match your provider. On Streamlit Community Cloud, "
+            "update the app's Secrets; locally, update .env. A configured key "
+            "is not verified until a request is made."
         )
 
     if any(token in lowered for token in _TOOL_CALL_REJECTED):
