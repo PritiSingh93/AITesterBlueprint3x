@@ -70,9 +70,50 @@ def test_unconfigured_app_shows_actionable_errors(
     assert any("LLM" in e.value for e in at.error)
 
 
-def test_run_button_is_disabled_without_tickets(configured) -> None:
+def test_run_button_can_submit_without_keyboard_shortcut(configured) -> None:
     at = run_app()
-    assert at.button[0].disabled
+    assert not at.button[0].disabled
+
+
+def test_empty_submission_shows_a_warning(configured) -> None:
+    at = run_app()
+    at.button[0].click().run()
+    assert not at.exception
+    assert any("at least one valid Jira ticket" in w.value for w in at.warning)
+
+
+def test_enter_ticket_and_tap_submit_in_one_action(
+    configured, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[list[str], str]] = []
+
+    def fake_run(ticket_keys, *, config, gateway, on_progress):
+        seen.append((ticket_keys, config.jira_integration_mode))
+        return RunResult(run_id="RUN-TEST", requested_tickets=ticket_keys)
+
+    monkeypatch.setattr("jira_qa_crew.services.pipeline.run_pipeline", fake_run)
+    at = run_app()
+    at.text_area[0].set_value("QATEST-7")
+    at.selectbox[0].select("REST only")
+    at.button[0].click().run()
+
+    assert not at.exception
+    assert seen == [(["QATEST-7"], "rest")]
+
+
+def test_invalid_submission_does_not_run_pipeline(
+    configured, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def must_not_run(*args, **kwargs):
+        pytest.fail("Invalid ticket must not start the pipeline")
+
+    monkeypatch.setattr("jira_qa_crew.services.pipeline.run_pipeline", must_not_run)
+    at = run_app()
+    at.text_area[0].set_value("not-a-ticket")
+    at.button[0].click().run()
+
+    assert not at.exception
+    assert any("not valid" in w.value.lower() for w in at.warning)
 
 
 def test_invalid_ticket_input_warns_the_user(configured) -> None:

@@ -444,30 +444,49 @@ def render_ticket_input(config: AppConfig) -> tuple[str, str, bool, TicketParseR
     demo_keys = demo_ticket_keys() if config.demo_mode else []
     placeholder = "\n".join(demo_keys) if demo_keys else "QATEST-7\nQATEST-8, VWO-50"
 
-    col_input, col_mode = st.columns([3, 1])
-    with col_input:
-        raw = st.text_area(
-            "Jira ticket IDs",
-            key="ticket_input",
-            height=120,
-            placeholder=placeholder,
-            help="Separate with commas, spaces, semicolons or new lines.",
+    # A form sends the latest textarea value with the button click. Without it,
+    # Streamlit waits for Ctrl+Enter or blur before enabling the button, which
+    # is particularly awkward on phones.
+    blocked = bool(config.validate())
+    with st.form("ticket_form", enter_to_submit=False):
+        col_input, col_mode = st.columns([3, 1])
+        with col_input:
+            raw = st.text_area(
+                "Jira ticket IDs",
+                key="ticket_input",
+                height=120,
+                placeholder=placeholder,
+                help="Separate with commas, spaces, semicolons or new lines.",
+            )
+            st.caption("Enter ticket IDs, then tap Analyze & Generate QA Pack.")
+            if demo_keys:
+                st.caption(f"Demo mode — available sample tickets: {', '.join(demo_keys)}")
+        with col_mode:
+            mode_label = st.selectbox(
+                "Integration mode",
+                options=["Auto (MCP → REST)", "MCP only", "REST only"],
+                index=0,
+                help="Which Jira provider to use. The choice is applied in code, "
+                "not by the model.",
+            )
+        with st.expander("Advanced settings"):
+            st.caption(
+                "Read from the environment or secrets and shown for confirmation "
+                "only. Change them in `.env`. Secrets are never displayed."
+            )
+            _render_advanced_settings(config)
+        submitted = st.form_submit_button(
+            "Analyze & Generate QA Pack",
+            type="primary",
+            disabled=blocked,
+            use_container_width=True,
         )
-        if demo_keys:
-            st.caption(f"Demo mode — available sample tickets: {', '.join(demo_keys)}")
-    with col_mode:
-        mode_label = st.selectbox(
-            "Integration mode",
-            options=["Auto (MCP → REST)", "MCP only", "REST only"],
-            index=0,
-            help="Which Jira provider to use. The choice is applied in code, "
-            "not by the model.",
-        )
-        mode = {
-            "Auto (MCP → REST)": "auto",
-            "MCP only": "mcp",
-            "REST only": "rest",
-        }[mode_label]
+
+    mode = {
+        "Auto (MCP → REST)": "auto",
+        "MCP only": "mcp",
+        "REST only": "rest",
+    }[mode_label]
 
     parsed = parse_ticket_input(
         raw or "",
@@ -489,21 +508,8 @@ def render_ticket_input(config: AppConfig) -> tuple[str, str, bool, TicketParseR
             f"Over the {config.pipeline.max_tickets}-ticket limit, dropped: "
             + ", ".join(parsed.dropped_over_limit)
         )
-
-    with st.expander("Advanced settings"):
-        st.caption(
-            "Read from the environment or secrets and shown for confirmation "
-            "only. Change them in `.env`. Secrets are never displayed."
-        )
-        _render_advanced_settings(config)
-
-    blocked = bool(config.validate())
-    submitted = st.button(
-        "Analyze & Generate QA Pack",
-        type="primary",
-        disabled=blocked or not parsed.valid,
-        use_container_width=True,
-    )
+    if submitted and not parsed.valid:
+        st.warning("Enter at least one valid Jira ticket ID to start.")
     if blocked:
         st.caption("Fix the configuration problems in the sidebar to enable the run.")
 
