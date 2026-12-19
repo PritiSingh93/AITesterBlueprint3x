@@ -169,3 +169,13 @@ python -m unittest discover -s tests -v
 
 These tests do not replace an end-to-end ingestion, retrieval, and evaluation
 run against the deployed services.
+
+## Serverless deployment
+
+The Next.js web project now supports a serverless Vercel deployment using
+Upstash Vector for retrieval and Groq for answer generation. This is the
+preferred live setup after Oracle capacity fails or a continuously hosted VM
+is unavailable. It does not require FastAPI, Docker, Qdrant, TEI, or a cloud VM.
+
+See [web/README.md](web/README.md) for Upstash index creation, source ingestion,
+server-side environment variables, and deployment steps.

@@ -1,43 +1,146 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// Server-side proxy: the browser calls same-origin /api/ask, this handler
-// forwards to the FastAPI backend. Keeps the backend URL hidden, avoids CORS,
-// and lets us attach the shared secret.
-const BACKEND_URL = (process.env.BACKEND_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost/api" : "")).replace(/\/+$/, "");
-const BACKEND_KEY = process.env.BACKEND_KEY ?? "";
+const UPSTASH_URL = (process.env.UPSTASH_VECTOR_REST_URL ?? "").replace(/\/+$/, "");
+const UPSTASH_TOKEN = process.env.UPSTASH_VECTOR_REST_TOKEN ?? "";
+const GROQ_API_KEY = process.env.GROQ_API_KEY ?? "";
+const GROQ_MODEL = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60; // capped by the Vercel plan; generation can be slow
+export const maxDuration = 60;
+
+type Source = {
+  n: number;
+  source: string;
+  source_type: string;
+  score: number;
+  module?: string;
+  text: string;
+};
+
+function upstashHeaders() {
+  return {
+    Authorization: `Bearer ${UPSTASH_TOKEN}`,
+    "Content-Type": "application/json",
+  };
+}
 
 export async function POST(req: NextRequest) {
-  if (!BACKEND_URL) {
-    return NextResponse.json({ error: "The QA backend is not configured yet." }, { status: 503 });
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) {
+    return NextResponse.json({ error: "Upstash Vector is not configured." }, { status: 503 });
   }
-  let body: unknown;
+  if (!GROQ_API_KEY) {
+    return NextResponse.json({ error: "Groq is not configured." }, { status: 503 });
+  }
+
+  let body: { question?: string; filters?: Record<string, unknown> | null; top_k?: number };
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (BACKEND_KEY) headers["X-QAB-Key"] = BACKEND_KEY;
+  const question = body.question?.trim() ?? "";
+  if (question.length < 3 || question.length > 4000) {
+    return NextResponse.json({ error: "Question must contain 3 to 4000 characters." }, { status: 400 });
+  }
+
+  const topK = Math.min(Math.max(body.top_k ?? 8, 3), 15);
 
   try {
-    const res = await fetch(`${BACKEND_URL}/ask`, {
+    const queryRes = await fetch(`${UPSTASH_URL}/query`, {
       method: "POST",
-      headers,
-      body: JSON.stringify(body),
+      headers: upstashHeaders(),
+      body: JSON.stringify({
+        data: question,
+        topK: Math.max(topK * 3, 20),
+        includeMetadata: true,
+        includeData: true,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    if (!queryRes.ok) {
+      throw new Error(`Vector query failed with status ${queryRes.status}`);
+    }
+
+    const matches = await queryRes.json();
+    const filterTypes = Array.isArray(body.filters?.source_type)
+      ? body.filters?.source_type as string[]
+      : [];
+    const moduleFilter = typeof body.filters?.module === "string"
+      ? (body.filters.module as string).trim().toLowerCase()
+      : "";
+
+    const sources: Source[] = (Array.isArray(matches) ? matches : [])
+      .filter((match) => {
+        const metadata = match.metadata ?? {};
+        if (filterTypes.length && !filterTypes.includes(metadata.source_type)) return false;
+        if (moduleFilter && !String(metadata.module ?? "").toLowerCase().includes(moduleFilter)) return false;
+        return true;
+      })
+      .slice(0, topK)
+      .map((match, index) => {
+        const metadata = match.metadata ?? {};
+        return {
+          n: index + 1,
+          source: metadata.source ?? metadata.tc_id ?? "Knowledge source",
+          source_type: metadata.source_type ?? "doc",
+          score: Number(match.score ?? 0),
+          module: metadata.module,
+          text: String(match.data ?? ""),
+        };
+      });
+
+    if (!sources.length) {
+      return NextResponse.json({
+        answer: "Not found in the knowledge base — no matching indexed context was returned.",
+        citations: [],
+        sources: [],
+      });
+    }
+
+    const context = sources.map((source) =>
+      `[${source.n}] ${source.source}\n${source.text}`,
+    ).join("\n\n");
+
+    const completionRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${GROQ_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        temperature: 0.1,
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are QABuddyAI. Answer only from the numbered context below. " +
+              "Cite every factual claim with one or more context numbers such as [1]. " +
+              "If the context does not contain the answer, say that it is not found. " +
+              "Do not invent JIRA IDs, test IDs, requirements, or results.",
+          },
+          { role: "user", content: `Context:\n${context}\n\nQuestion:\n${question}` },
+        ],
+      }),
       signal: AbortSignal.timeout(55_000),
     });
-    if (!res.ok) {
-      return NextResponse.json({ error: "The QA backend could not process this request." }, { status: res.status });
+
+    if (!completionRes.ok) {
+      throw new Error(`Answer generation failed with status ${completionRes.status}`);
     }
-    return NextResponse.json(await res.json());
-  } catch {
-    return NextResponse.json(
-      { error: "The QA backend is currently unavailable. Please try again later." },
-      { status: 502 },
-    );
+
+    const completion = await completionRes.json();
+    const answer = completion.choices?.[0]?.message?.content?.trim();
+    if (!answer) {
+      throw new Error("Answer generation returned no text");
+    }
+
+    return NextResponse.json({ answer, citations: sources.map((source) => source.n), sources });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown server error";
+    console.error("QABuddy serverless RAG failed:", message);
+    return NextResponse.json({ error: "The QA backend could not process this request." }, { status: 502 });
   }
 }

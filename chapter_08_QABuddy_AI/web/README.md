@@ -1,55 +1,79 @@
-# QABuddyAI — Web UI (Next.js, for Vercel)
+# QABuddyAI — Serverless Web UI
 
-Next.js chat UI for QABuddyAI. It talks to the FastAPI backend through its own
-**server-side API routes** (`/api/ask`, `/api/health`), which proxy to the
-backend. The browser never calls the backend directly — this avoids CORS,
-avoids mixed-content, and keeps the backend URL hidden.
+The Next.js app connects directly to **Upstash Vector** for retrieval and **Groq** for answer generation. No FastAPI, Docker backend, Qdrant, TEI, or Oracle VM is required.
 
-## Local dev
+## 1. Create an Upstash Vector index
+
+1. Open <https://console.upstash.com/vector>.
+2. Create a **dense** index with:
+   - Embedding model: `openai/text-embedding-3-small`
+   - Region: the nearest supported region
+   - Free plan
+3. Copy the REST URL and REST token from the index details.
+
+Do not use the old Vercel `BACKEND_URL` or `BACKEND_KEY` variables for this setup.
+
+## 2. Configure local environment
+
+Copy `.env.local.example` to `.env.local`, then fill in:
+
+```env
+UPSTASH_VECTOR_REST_URL=https://your-index-vector.upstash.io
+UPSTASH_VECTOR_REST_TOKEN=your_upstash_token
+GROQ_API_KEY=your_new_groq_key
+GROQ_MODEL=llama-3.3-70b-versatile
+```
+
+Never use a `NEXT_PUBLIC_` prefix. Never commit `.env.local` or paste credentials into source control.
+
+## 3. Ingest the existing sources
+
+From the chapter directory:
 
 ```bash
-cp .env.local.example .env.local   # set BACKEND_URL (defaults to http://localhost/api)
+python -m pip install pypdf
+set UPSTASH_VECTOR_REST_URL=https://your-index-vector.upstash.io
+set UPSTASH_VECTOR_REST_TOKEN=your_upstash_token
+python web/scripts/ingest_upstash.py
+```
+
+PowerShell on Windows uses `$env:UPSTASH_VECTOR_REST_URL` and `$env:UPSTASH_VECTOR_REST_TOKEN` instead of `set`.
+
+The script ingests:
+
+- `VWO_2000_Test_Cases.csv` — one test-case vector per row
+- `eCommerce_requirement_Document.pdf` — one vector per non-empty PDF page
+
+It should report roughly 2,000-plus vectors. The Upstash free plan has request and storage limits; stay within them.
+
+## 4. Run and build
+
+```bash
 npm install
-npm run dev                        # http://localhost:3000
+npm run typecheck
+npm run build
+npm run dev
 ```
 
-With the docker-compose backend running locally, `BACKEND_URL=http://localhost/api`
-lets the UI answer questions end-to-end.
+The UI calls `/api/health` and `/api/ask` directly. There is no proxy to a separate server.
 
-## Environment variables (set these in Vercel too)
+## 5. Deploy to Vercel
 
-| Var           | Meaning                                            | Example |
-|---------------|----------------------------------------------------|---------|
-| `BACKEND_URL` | Base URL of the FastAPI backend (server-side only) | `https://api.your-domain.com` |
-| `BACKEND_KEY` | Shared secret sent as `X-QAB-Key`; must match the backend | A long random secret |
+Set these as **server-side Production** environment variables in the `qabuddy-rag-portfolio` project:
 
-> A UI deployed to Vercel **cannot reach `http://localhost`** — set `BACKEND_URL`
-> to a publicly reachable HTTPS backend (for example, a Docker host with TLS)
-> before questions will work. Until then the UI loads fine and shows
-> "backend unreachable".
+- `UPSTASH_VECTOR_REST_URL`
+- `UPSTASH_VECTOR_REST_TOKEN`
+- `GROQ_API_KEY`
+- `GROQ_MODEL` (optional; default is `llama-3.3-70b-versatile`)
 
-For nginx as configured in this repository, include the `/api` prefix in the
-URL (for example, `https://api.example.com/api`). Use the URL without `/api`
-only when the FastAPI service itself is exposed at the origin root. Configure
-the same `BACKEND_KEY` in the backend host and Vercel. Never put the Groq key
-in the web project's variables or client-side code.
-
-The web proxy is public even when `BACKEND_KEY` is set: it does not provide
-end-user authentication or rate limiting. Add both before using private data
-or allowing unrestricted access to a paid model.
-
-## Deploy to Vercel
-
-Create a **separate Vercel project** with `chapter_08_QABuddy_AI/web` as its
-root directory and Next.js as its framework. Do not reuse the repository's
-root static-site configuration or a project belonging to another app.
-Set `BACKEND_URL` and `BACKEND_KEY` as server-side environment variables and
-redeploy after changing them.
+Redeploy after adding or changing variables:
 
 ```bash
-vercel login          # one-time, interactive
-vercel                # preview deploy (link project on first run)
-vercel --prod         # production deploy
+vercel deploy --prod --cwd chapter_08_QABuddy_AI/web
 ```
 
-Or import the repo at vercel.com and set the env vars in the dashboard.
+## Security
+
+These environment variables protect credentials server-side, but public users can still call the chat routes. Before public use with confidential data or high-cost APIs, add user authentication and rate limiting.
+
+Rotate the Groq key that was previously present in repository environment files. The Groq key must be created anew and never committed.

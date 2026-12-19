@@ -1,31 +1,33 @@
 import { NextResponse } from "next/server";
 
-const BACKEND_URL = (process.env.BACKEND_URL ?? (process.env.NODE_ENV === "development" ? "http://localhost/api" : "")).replace(/\/+$/, "");
-const BACKEND_KEY = process.env.BACKEND_KEY ?? "";
+const UPSTASH_URL = (process.env.UPSTASH_VECTOR_REST_URL ?? "").replace(/\/+$/, "");
+const UPSTASH_TOKEN = process.env.UPSTASH_VECTOR_REST_TOKEN ?? "";
+const GROQ_API_KEY = process.env.GROQ_API_KEY ?? "";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  if (!BACKEND_URL) {
-    return NextResponse.json({ healthy: false, services: {}, error: "Backend not configured" }, { status: 503 });
-  }
-  const headers: Record<string, string> = {};
-  if (BACKEND_KEY) headers["X-QAB-Key"] = BACKEND_KEY;
+  const services: Record<string, string> = {};
 
-  try {
-    const res = await fetch(`${BACKEND_URL}/health`, {
-      headers,
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) {
-      return NextResponse.json({ healthy: false, services: {}, error: "Backend unavailable" }, { status: 502 });
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) {
+    services.upstash = "error: credentials missing";
+  } else {
+    try {
+      const response = await fetch(`${UPSTASH_URL}/info`, {
+        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      services.upstash = response.ok ? "ok" : `error: HTTP ${response.status}`;
+    } catch {
+      services.upstash = "error: unreachable";
     }
-    const data = await res.json();
-    return NextResponse.json({ healthy: data.healthy === true, services: data.services ?? {} });
-  } catch {
-    return NextResponse.json(
-      { healthy: false, services: {}, error: "Backend unavailable" },
-      { status: 502 },
-    );
   }
+
+  services.groq = GROQ_API_KEY ? "ok (key set)" : "error: GROQ_API_KEY missing";
+  const healthy = Object.values(services).every((value) => value.startsWith("ok"));
+
+  return NextResponse.json(
+    { healthy, services },
+    { status: healthy ? 200 : 503 },
+  );
 }
