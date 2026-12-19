@@ -9,6 +9,8 @@ require a separately hosted FastAPI backend, Qdrant, embedding and reranking
 services, a valid Groq key, and ingested source data. The UI reports an
 unavailable backend rather than simulating answers when these are missing.
 See [web/README.md](web/README.md) for deployment instructions.
+An ARM64 Oracle Cloud deployment guide is available at
+[docs/ORACLE_CLOUD.md](docs/ORACLE_CLOUD.md).
 
 Spec: [`QABuddyAI_System_Prompt.md`](QABuddyAI_System_Prompt.md) (master prompt)
 and [`prompt.md`](prompt.md) (detailed build spec).

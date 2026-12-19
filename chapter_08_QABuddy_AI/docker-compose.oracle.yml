@@ -1,0 +1,38 @@
+# Oracle Always Free ARM64 override. Combine with docker-compose.yml.
+# Requires a public DNS name and BACKEND_KEY in .env; see docs/ORACLE_CLOUD.md.
+services:
+  tei-embed:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10
+
+  tei-rerank:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10
+
+  backend:
+    environment:
+      BACKEND_KEY: ${BACKEND_KEY:?Set BACKEND_KEY in .env}
+
+  # The Oracle deployment only exposes the authenticated API, not Streamlit.
+  frontend:
+    profiles: [local-ui]
+
+  nginx:
+    profiles: [local-ui]
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      QABUDDY_DOMAIN: ${QABUDDY_DOMAIN:?Set QABUDDY_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./oracle/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

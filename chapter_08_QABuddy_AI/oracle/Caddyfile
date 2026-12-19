@@ -1,0 +1,8 @@
+{$QABUDDY_DOMAIN} {
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
