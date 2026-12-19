@@ -1,8 +1,14 @@
-# QABuddyAI — LIVE Hybrid RAG for QA Engineers
+# QABuddyAI — Hybrid RAG for QA Engineers
 
-Ask one question → get a **cited answer** grounded in the Selenium framework,
-Playwright framework, 5,000-test-case repository, JIRA history, PRDs, meeting
-notes, Lucidchart flows, and Jenkins results.
+Ask questions and get **cited answers** grounded in the QA sources that have
+actually been configured and ingested. Supported sources include frameworks,
+test cases, JIRA history, PRDs, meeting notes, and Jenkins results.
+
+**Deployment status:** the Next.js interface can run on Vercel, but answers
+require a separately hosted FastAPI backend, Qdrant, embedding and reranking
+services, a valid Groq key, and ingested source data. The UI reports an
+unavailable backend rather than simulating answers when these are missing.
+See [web/README.md](web/README.md) for deployment instructions.
 
 Spec: [`QABuddyAI_System_Prompt.md`](QABuddyAI_System_Prompt.md) (master prompt)
 and [`prompt.md`](prompt.md) (detailed build spec).
@@ -32,8 +38,8 @@ docker-compose + nginx.
 > **Sparse-side note (intentional deviation):** TEI does not expose BGE-M3's
 > learned sparse head, so the sparse leg of the hybrid uses **BM25 via
 > fastembed + Qdrant's IDF modifier** (the standard Qdrant hybrid recipe).
-> Retrieval quality is equivalent-or-better for exact-match lookups (TC IDs,
-> JIRA keys, method names) — which is exactly what the sparse leg is for.
+> Evaluate retrieval quality against your own data, especially exact-match
+> lookups such as TC IDs, JIRA keys, and method names.
 > Set `SPARSE_BACKEND=tei` + `TEI_SPARSE_URL` to swap in a SPLADE model later.
 
 ## Layout
@@ -141,3 +147,23 @@ crontab -e
 2. JIRA MCP connection (`JIRA_MCP_URL`, `JIRA_MCP_TOKEN`) + real JQL in `config/jql.txt`
 3. Real golden-set questions in `eval/golden_set.jsonl`
 4. Go-signal for Phase 2 cron
+
+## Security and verification
+
+Keep `.env` and API keys out of Git. Rotate any credentials that have been
+exposed. Set a long random `BACKEND_KEY` on the backend and both server-side
+frontends; the default blank value disables backend authentication for local
+development. A shared key protects the backend from direct access, but does
+**not** authenticate users of the public web UI. Before exposing real data or
+an LLM budget publicly, add user authentication, rate limiting, and HTTPS,
+and review the source data for confidential information.
+
+The lightweight API tests can run without Qdrant or model services after
+installing `fastapi`, `httpx`, and `python-dotenv`:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+These tests do not replace an end-to-end ingestion, retrieval, and evaluation
+run against the deployed services.

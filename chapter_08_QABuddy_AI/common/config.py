@@ -41,6 +41,7 @@ TEI_RERANK_URL = os.getenv("TEI_RERANK_URL", "http://localhost:8081").rstrip("/"
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+BACKEND_KEY = os.getenv("BACKEND_KEY", "").strip()
 
 # Sparse side of the hybrid. TEI does not expose BGE-M3's learned sparse head,
 # so the default is BM25 via fastembed (pairs with Qdrant's IDF modifier —

@@ -21,14 +21,30 @@ lets the UI answer questions end-to-end.
 | Var           | Meaning                                            | Example |
 |---------------|----------------------------------------------------|---------|
 | `BACKEND_URL` | Base URL of the FastAPI backend (server-side only) | `https://api.your-domain.com` |
-| `BACKEND_KEY` | Shared secret sent as `X-QAB-Key` (blank for now)  | `super-secret` |
+| `BACKEND_KEY` | Shared secret sent as `X-QAB-Key`; must match the backend | A long random secret |
 
 > A UI deployed to Vercel **cannot reach `http://localhost`** — set `BACKEND_URL`
-> to a publicly reachable HTTPS backend (Phase B: droplet + Let's Encrypt + API key)
+> to a publicly reachable HTTPS backend (for example, a Docker host with TLS)
 > before questions will work. Until then the UI loads fine and shows
 > "backend unreachable".
 
+For nginx as configured in this repository, include the `/api` prefix in the
+URL (for example, `https://api.example.com/api`). Use the URL without `/api`
+only when the FastAPI service itself is exposed at the origin root. Configure
+the same `BACKEND_KEY` in the backend host and Vercel. Never put the Groq key
+in the web project's variables or client-side code.
+
+The web proxy is public even when `BACKEND_KEY` is set: it does not provide
+end-user authentication or rate limiting. Add both before using private data
+or allowing unrestricted access to a paid model.
+
 ## Deploy to Vercel
+
+Create a **separate Vercel project** with `chapter_08_QABuddy_AI/web` as its
+root directory and Next.js as its framework. Do not reuse the repository's
+root static-site configuration or a project belonging to another app.
+Set `BACKEND_URL` and `BACKEND_KEY` as server-side environment variables and
+redeploy after changing them.
 
 ```bash
 vercel login          # one-time, interactive

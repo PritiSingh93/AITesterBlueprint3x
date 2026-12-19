@@ -11,6 +11,8 @@ import httpx
 import streamlit as st
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+BACKEND_KEY = os.getenv("BACKEND_KEY", "").strip()
+HEADERS = {"X-QAB-Key": BACKEND_KEY} if BACKEND_KEY else {}
 
 SOURCE_TYPES = [
     "selenium_code", "playwright_code", "test_case", "jira", "doc",
@@ -37,7 +39,7 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
     try:
-        health = httpx.get(f"{BACKEND_URL}/health", timeout=10).json()
+        health = httpx.get(f"{BACKEND_URL}/health", headers=HEADERS, timeout=10).json()
         st.success("Backend healthy") if health.get("healthy") else st.warning(
             "Backend degraded: "
             + ", ".join(f"{k}: {v}" for k, v in health["services"].items()
@@ -86,6 +88,7 @@ if question := st.chat_input("e.g. Which test cases cover checkout?"):
             try:
                 resp = httpx.post(
                     f"{BACKEND_URL}/ask",
+                    headers=HEADERS,
                     json={"question": question,
                           "filters": filters or None,
                           "top_k": top_k},

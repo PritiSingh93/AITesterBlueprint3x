@@ -77,6 +77,7 @@ export default function Home() {
         }),
       });
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "The request could not be completed.");
       setMessages((prev) => [
         ...prev,
         {
@@ -112,7 +113,7 @@ export default function Home() {
             <span className="badge green">● backend healthy</span>
           )}
           {healthChecked && degraded && (
-            <span className="badge amber">● backend unreachable</span>
+            <span className="badge amber">● {health?.error ?? "backend unavailable"}</span>
           )}
           {health?.services && Object.keys(health.services).length > 0 && (
             <ul className="svc">
@@ -168,6 +169,7 @@ export default function Home() {
       </aside>
 
       <main className="chat">
+        {degraded && <div className="mobile-status" role="status">QA backend unavailable — answers are not available yet.</div>}
         <div className="messages">
           {messages.length === 0 && (
             <div className="empty">
@@ -219,6 +221,8 @@ export default function Home() {
 
         <div className="composer">
           <textarea
+            aria-label="Your question"
+            maxLength={4000}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {

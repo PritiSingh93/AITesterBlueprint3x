@@ -2,10 +2,8 @@
 /.next
 /out
 /build
-.env.local
-.env
+.env*
+!.env.local.example
 *.tsbuildinfo
 next-env.d.ts
-.vercel
-
 .vercel
