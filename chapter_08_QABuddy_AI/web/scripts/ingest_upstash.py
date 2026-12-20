@@ -6,6 +6,7 @@ embedding enabled. Credentials come only from environment variables.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import os
@@ -29,14 +30,19 @@ CSV_FILE = ROOT / "QABuddyAI_Data_Sources" / "03_TestCases_CSV_XLSX" / "VWO_2000
 PDF_FILE = ROOT / "QABuddyAI_Data_Sources" / "05_Company_Docs_PDF_MD" / "eCommerce_requirement_Document.pdf"
 
 
+def clean_text(text: str) -> str:
+    """Normalize known mojibake sequences in repository source files."""
+    return text.replace("â€”", "—").replace("â€“", "–")
+
+
 def chunks() -> list[dict]:
     items: list[dict] = []
 
     with CSV_FILE.open("r", encoding="utf-8-sig", newline="") as handle:
         for row_number, row in enumerate(csv.DictReader(handle), 1):
-            text = "\n".join(
+            text = clean_text("\n".join(
                 f"{key}: {value}" for key, value in row.items() if value
-            )
+            ))
             digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
             items.append({
                 "id": f"testcase-{row.get('tc_id') or row_number}-{digest}",
@@ -54,7 +60,7 @@ def chunks() -> list[dict]:
     if PdfReader and PDF_FILE.exists():
         reader = PdfReader(str(PDF_FILE))
         for page_number, page in enumerate(reader.pages, 1):
-            text = (page.extract_text() or "").strip()
+            text = clean_text((page.extract_text() or "").strip())
             if not text:
                 continue
             digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
@@ -73,6 +79,10 @@ def chunks() -> list[dict]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reset", action="store_true", help="Delete all existing vectors before ingestion")
+    args = parser.parse_args()
+
     url = os.getenv("UPSTASH_VECTOR_REST_URL", "").strip()
     token = os.getenv("UPSTASH_VECTOR_REST_TOKEN", "").strip()
     if not url or not token:
@@ -88,6 +98,10 @@ def main() -> int:
         return 2
 
     index = Index(url=url, token=token)
+    if args.reset:
+        index.reset(all=True)
+        print("Reset existing vectors", flush=True)
+
     for start in range(0, len(vectors), 100):
         batch = vectors[start:start + 100]
         index.upsert(vectors=[

@@ -46,6 +46,9 @@ The script ingests:
 
 It should report roughly 2,000-plus vectors. The Upstash free plan has request and storage limits; stay within them.
 
+Use `python web/scripts/ingest_upstash.py --reset` only when you intentionally
+want to replace all existing vectors, for example after cleaning source text.
+
 ## 4. Run and build
 
 ```bash

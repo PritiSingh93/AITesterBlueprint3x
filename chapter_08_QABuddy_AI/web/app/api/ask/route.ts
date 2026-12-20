@@ -125,7 +125,11 @@ export async function POST(req: NextRequest) {
     }
 
     const completion = await completionRes.json();
-    const answer = completion.choices?.[0]?.message?.content?.trim();
+    const answer = completion.choices?.[0]?.message?.content
+      ?.trim()
+      .replace(/TCâ(?=\d)/g, "TC-")
+      .replace(/VWOâ(?=\d)/g, "VWO-")
+      .replace(/â/g, "-");
     if (!answer) {
       throw new Error("Answer generation returned no text");
     }
