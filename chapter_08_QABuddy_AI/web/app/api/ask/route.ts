@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Index } from "@upstash/vector";
 
 const UPSTASH_URL = (process.env.UPSTASH_VECTOR_REST_URL ?? "").replace(/\/+$/, "");
 const UPSTASH_TOKEN = process.env.UPSTASH_VECTOR_REST_TOKEN ?? "";
@@ -16,21 +17,6 @@ type Source = {
   module?: string;
   text: string;
 };
-
-function upstashHeaders() {
-  return {
-    Authorization: `Bearer ${UPSTASH_TOKEN}`,
-    "Content-Type": "application/json",
-  };
-}
-
-function upstashMatches(payload: unknown): Array<Record<string, unknown>> {
-  if (Array.isArray(payload)) return payload as Array<Record<string, unknown>>;
-  if (typeof payload !== "object" || payload === null) return [];
-  const envelope = payload as Record<string, unknown>;
-  const result = envelope.result ?? envelope.matches;
-  return Array.isArray(result) ? result as Array<Record<string, unknown>> : [];
-}
 
 export async function POST(req: NextRequest) {
   if (!UPSTASH_URL || !UPSTASH_TOKEN) {
@@ -55,24 +41,18 @@ export async function POST(req: NextRequest) {
   const topK = Math.min(Math.max(body.top_k ?? 8, 3), 15);
 
   try {
-    const queryRes = await fetch(`${UPSTASH_URL}/query`, {
-      method: "POST",
-      headers: upstashHeaders(),
-      body: JSON.stringify({
-        data: question,
-        topK: Math.max(topK * 3, 20),
-        includeMetadata: true,
-        includeData: true,
-      }),
-      signal: AbortSignal.timeout(20_000),
+    const index = new Index({
+      url: UPSTASH_URL,
+      token: UPSTASH_TOKEN,
+      enableTelemetry: false,
+    });
+    const matches = await index.query({
+      data: question,
+      topK: Math.max(topK * 3, 20),
+      includeMetadata: true,
+      includeData: true,
     });
 
-    if (!queryRes.ok) {
-      const detail = (await queryRes.text()).slice(0, 500);
-      throw new Error(`Vector query failed with status ${queryRes.status}: ${detail}`);
-    }
-
-    const matches = upstashMatches(await queryRes.json());
     const filterTypes = Array.isArray(body.filters?.source_type)
       ? body.filters?.source_type as string[]
       : [];

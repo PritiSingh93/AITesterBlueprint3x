@@ -31,7 +31,7 @@ Never use a `NEXT_PUBLIC_` prefix. Never commit `.env.local` or paste credential
 From the chapter directory:
 
 ```bash
-python -m pip install pypdf
+python -m pip install upstash-vector pypdf
 set UPSTASH_VECTOR_REST_URL=https://your-index-vector.upstash.io
 set UPSTASH_VECTOR_REST_TOKEN=your_upstash_token
 python web/scripts/ingest_upstash.py

@@ -8,11 +8,8 @@ from __future__ import annotations
 
 import csv
 import hashlib
-import json
 import os
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 try:
@@ -20,25 +17,16 @@ try:
 except ImportError:
     PdfReader = None
 
+try:
+    from upstash_vector import Index
+    from upstash_vector.types import Data
+except ImportError:
+    Index = None
+    Data = None
+
 ROOT = Path(__file__).resolve().parents[2]
 CSV_FILE = ROOT / "QABuddyAI_Data_Sources" / "03_TestCases_CSV_XLSX" / "VWO_2000_Test_Cases.csv"
 PDF_FILE = ROOT / "QABuddyAI_Data_Sources" / "05_Company_Docs_PDF_MD" / "eCommerce_requirement_Document.pdf"
-
-
-def upstash_post(url: str, token: str, path: str, body: object) -> dict:
-    request = urllib.request.Request(
-        url.rstrip("/") + path,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            payload = json.loads(response.read().decode("utf-8") or "{}")
-            return payload
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Upstash {path} failed ({exc.code}): {detail[:500]}") from exc
 
 
 def chunks() -> list[dict]:
@@ -90,15 +78,26 @@ def main() -> int:
     if not url or not token:
         print("Set UPSTASH_VECTOR_REST_URL and UPSTASH_VECTOR_REST_TOKEN.", file=sys.stderr)
         return 2
+    if Index is None or Data is None:
+        print("Install dependencies with: pip install upstash-vector pypdf", file=sys.stderr)
+        return 2
 
     vectors = chunks()
     if not vectors:
         print("No source data found.", file=sys.stderr)
         return 2
 
+    index = Index(url=url, token=token)
     for start in range(0, len(vectors), 100):
         batch = vectors[start:start + 100]
-        upstash_post(url, token, "/upsert", batch)
+        index.upsert(vectors=[
+            Data(
+                id=item["id"],
+                data=item["data"],
+                metadata=item["metadata"],
+            )
+            for item in batch
+        ])
         print(f"Upserted {min(start + len(batch), len(vectors))}/{len(vectors)}", flush=True)
 
     print(f"Ingestion complete: {len(vectors)} chunks")
