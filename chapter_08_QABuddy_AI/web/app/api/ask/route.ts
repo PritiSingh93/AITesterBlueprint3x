@@ -112,7 +112,8 @@ export async function POST(req: NextRequest) {
               "You are QABuddyAI. Answer only from the numbered context below. " +
               "Cite every factual claim with one or more context numbers such as [1]. " +
               "If the context does not contain the answer, say that it is not found. " +
-              "Do not invent JIRA IDs, test IDs, requirements, or results.",
+              "Do not invent JIRA IDs, test IDs, requirements, or results. " +
+              "Preserve TC and VWO identifiers exactly as written, including hyphens.",
           },
           { role: "user", content: `Context:\n${context}\n\nQuestion:\n${question}` },
         ],
@@ -127,9 +128,12 @@ export async function POST(req: NextRequest) {
     const completion = await completionRes.json();
     const answer = completion.choices?.[0]?.message?.content
       ?.trim()
-      .replace(/TCâ(?=\d)/g, "TC-")
-      .replace(/VWOâ(?=\d)/g, "VWO-")
-      .replace(/â/g, "-");
+      .replace(/\u00E2\u0080\u00AF/g, " ")
+      .replace(/\u00E2\u0080\u0093/g, "-")
+      .replace(/\u00E2\u0080\u0091/g, "-")
+      .replace(/TC\u00E2(?=\d)/g, "TC-")
+      .replace(/VWO\u00E2(?=\d)/g, "VWO-")
+      .replace(/\u00E2/g, "-");
     if (!answer) {
       throw new Error("Answer generation returned no text");
     }
