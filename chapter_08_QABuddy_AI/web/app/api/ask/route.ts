@@ -126,14 +126,15 @@ export async function POST(req: NextRequest) {
     }
 
     const completion = await completionRes.json();
-    const answer = completion.choices?.[0]?.message?.content
-      ?.trim()
+    const rawAnswer = completion.choices?.[0]?.message?.content?.trim() ?? "";
+    const answer = rawAnswer
       .replace(/\u00E2\u0080\u00AF/g, " ")
-      .replace(/\u00E2\u0080\u0093/g, "-")
-      .replace(/\u00E2\u0080\u0091/g, "-")
+      .replace(/\u00E2\u0080[\u0091\u0093]/g, "-")
       .replace(/TC\u00E2(?=\d)/g, "TC-")
       .replace(/VWO\u00E2(?=\d)/g, "VWO-")
-      .replace(/\u00E2/g, "-");
+      .replace(/[\u0080-\u009F]/g, "")
+      .replace(/\u00E2/g, "-")
+      .replace(/\u00E3/g, "-");
     if (!answer) {
       throw new Error("Answer generation returned no text");
     }
