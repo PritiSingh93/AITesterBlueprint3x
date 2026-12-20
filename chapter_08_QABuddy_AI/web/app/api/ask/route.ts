@@ -24,6 +24,14 @@ function upstashHeaders() {
   };
 }
 
+function upstashMatches(payload: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(payload)) return payload as Array<Record<string, unknown>>;
+  if (typeof payload !== "object" || payload === null) return [];
+  const envelope = payload as Record<string, unknown>;
+  const result = envelope.result ?? envelope.matches;
+  return Array.isArray(result) ? result as Array<Record<string, unknown>> : [];
+}
+
 export async function POST(req: NextRequest) {
   if (!UPSTASH_URL || !UPSTASH_TOKEN) {
     return NextResponse.json({ error: "Upstash Vector is not configured." }, { status: 503 });
@@ -63,7 +71,7 @@ export async function POST(req: NextRequest) {
       throw new Error(`Vector query failed with status ${queryRes.status}`);
     }
 
-    const matches = await queryRes.json();
+    const matches = upstashMatches(await queryRes.json());
     const filterTypes = Array.isArray(body.filters?.source_type)
       ? body.filters?.source_type as string[]
       : [];
@@ -73,20 +81,24 @@ export async function POST(req: NextRequest) {
 
     const sources: Source[] = (Array.isArray(matches) ? matches : [])
       .filter((match) => {
-        const metadata = match.metadata ?? {};
-        if (filterTypes.length && !filterTypes.includes(metadata.source_type)) return false;
+        const metadata = (match.metadata && typeof match.metadata === "object"
+          ? match.metadata
+          : {}) as Record<string, unknown>;
+        if (filterTypes.length && !filterTypes.includes(String(metadata.source_type ?? ""))) return false;
         if (moduleFilter && !String(metadata.module ?? "").toLowerCase().includes(moduleFilter)) return false;
         return true;
       })
       .slice(0, topK)
       .map((match, index) => {
-        const metadata = match.metadata ?? {};
+        const metadata = (match.metadata && typeof match.metadata === "object"
+          ? match.metadata
+          : {}) as Record<string, unknown>;
         return {
           n: index + 1,
-          source: metadata.source ?? metadata.tc_id ?? "Knowledge source",
-          source_type: metadata.source_type ?? "doc",
+          source: String(metadata.source ?? metadata.tc_id ?? "Knowledge source"),
+          source_type: String(metadata.source_type ?? "doc"),
           score: Number(match.score ?? 0),
-          module: metadata.module,
+          module: typeof metadata.module === "string" ? metadata.module : undefined,
           text: String(match.data ?? ""),
         };
       });

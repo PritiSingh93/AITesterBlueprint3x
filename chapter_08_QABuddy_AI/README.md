@@ -4,13 +4,9 @@ Ask questions and get **cited answers** grounded in the QA sources that have
 actually been configured and ingested. Supported sources include frameworks,
 test cases, JIRA history, PRDs, meeting notes, and Jenkins results.
 
-**Deployment status:** the Next.js interface can run on Vercel, but answers
-require a separately hosted FastAPI backend, Qdrant, embedding and reranking
-services, a valid Groq key, and ingested source data. The UI reports an
-unavailable backend rather than simulating answers when these are missing.
-See [web/README.md](web/README.md) for deployment instructions.
-An ARM64 Oracle Cloud deployment guide is available at
-[docs/ORACLE_CLOUD.md](docs/ORACLE_CLOUD.md).
+**Deployment status:** the preferred live setup runs entirely as serverless
+Vercel functions backed by Upstash Vector and Groq. See
+[web/README.md](web/README.md) for deployment and ingestion instructions.
 
 Spec: [`QABuddyAI_System_Prompt.md`](QABuddyAI_System_Prompt.md) (master prompt)
 and [`prompt.md`](prompt.md) (detailed build spec).
@@ -33,7 +29,7 @@ flowchart LR
 ```
 
 **Stack (fixed by spec):** BGE-M3 embeddings (TEI, CPU) · Qdrant hybrid
-search (dense+sparse named vectors, server-side RRF) · bge-reranker-v2-m3
+search (dense+sparse named vectors, server-side RRF) · bge-ranker-v2-m3
 (TEI rerank mode) · Groq `llama-3.3-70b-versatile` · FastAPI · Streamlit ·
 docker-compose + nginx.
 
@@ -173,9 +169,8 @@ run against the deployed services.
 ## Serverless deployment
 
 The Next.js web project now supports a serverless Vercel deployment using
-Upstash Vector for retrieval and Groq for answer generation. This is the
-preferred live setup after Oracle capacity fails or a continuously hosted VM
-is unavailable. It does not require FastAPI, Docker, Qdrant, TEI, or a cloud VM.
+Upstash Vector for retrieval and Groq for answer generation. It does not
+require FastAPI, Docker, Qdrant, TEI, or a cloud virtual machine.
 
 See [web/README.md](web/README.md) for Upstash index creation, source ingestion,
 server-side environment variables, and deployment steps.
