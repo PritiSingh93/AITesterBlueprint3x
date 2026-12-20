@@ -23,6 +23,15 @@ type Source = {
 };
 
 type Message = { role: "user" | "assistant"; content: string; sources?: Source[] };
+
+function cleanAnswer(value: unknown): string {
+  return String(value ?? "")
+    .replaceAll("â", "-")
+    .replaceAll("ã", "-")
+    .replaceAll("¯", "")
+    .replace(/[\u0080-\u009F]/g, "");
+}
+
 type Health = { healthy: boolean; services: Record<string, string>; error?: string };
 
 export default function Home() {
@@ -82,7 +91,7 @@ export default function Home() {
         ...prev,
         {
           role: "assistant",
-          content: data.answer ?? "No answer returned.",
+          content: cleanAnswer(data.answer) || "No answer returned.",
           sources: data.sources ?? [],
         },
       ]);
