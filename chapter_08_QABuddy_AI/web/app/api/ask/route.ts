@@ -68,7 +68,8 @@ export async function POST(req: NextRequest) {
     });
 
     if (!queryRes.ok) {
-      throw new Error(`Vector query failed with status ${queryRes.status}`);
+      const detail = (await queryRes.text()).slice(0, 500);
+      throw new Error(`Vector query failed with status ${queryRes.status}: ${detail}`);
     }
 
     const matches = upstashMatches(await queryRes.json());
