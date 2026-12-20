@@ -7,9 +7,14 @@ app = FastAPI(title="RAG Test Case Generator API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "https://rag-testcase-frontend.vercel.app",
+        "https://rag-testcase-generator.vercel.app",
+    ],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 app.include_router(ingest.router)

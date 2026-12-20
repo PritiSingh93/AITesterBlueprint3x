@@ -4,7 +4,7 @@ A RAG (Retrieval-Augmented Generation) app that turns a PRD/requirements
 document into QA test cases. It ingests PDF/text documents, chunks them,
 embeds the chunks with **Mistral Embed**, stores them in a local
 **ChromaDB** vector store, retrieves the top matching chunks for a request,
-and generates structured test cases with **Groq** (`llama-3.1-8b-instant`).
+and generates structured test cases with **Groq** (`openai/gpt-oss-20b`).
 
 This is a web app port of the `AI3X_RAG_TestCases_generation.json` Langflow
 flow in this folder: File → Split Text → Mistral Embeddings → Chroma
@@ -61,7 +61,7 @@ Open `http://localhost:5174`.
 A public frontend is deployed on Vercel and a public FastAPI backend is
 exposed on Render:
 
-- Frontend: `https://ragpipeline1000testcasegenerator-9px2pj294.vercel.app`
+- Frontend: `https://rag-testcase-frontend.vercel.app`
 - Backend: `https://rag-testcase-backend.onrender.com`
 
 In the frontend, the API target is configured through
@@ -137,5 +137,6 @@ chapter_07_RAG/RAG_TestCase_generator/
 - For the Render-deployed backend, uploaded data and Chroma state are
   container-local. After a redeploy or server reset, re-upload and re-run
   ingestion before generating test cases again.
-- Groq model defaults to `llama-3.1-8b-instant` (matching the Langflow
-  flow); override with `GROQ_MODEL` in `backend/.env` if needed.
+- Groq model defaults to `openai/gpt-oss-20b`; override with `GROQ_MODEL` in
+  `backend/.env` if needed. The code also falls back to this model when an
+  older configured model is retired.

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app import config, embeddings, ingestion, vectorstore
@@ -5,6 +7,7 @@ from app import config, embeddings, ingestion, vectorstore
 router = APIRouter(prefix="/api", tags=["ingestion"])
 
 ALLOWED_UPLOAD_SUFFIXES = (".pdf", ".txt", ".md")
+MAX_UPLOAD_SIZE = 50 * 1024 * 1024
 
 
 @router.get("/status")
@@ -69,9 +72,13 @@ async def upload(file: UploadFile = File(...)):
     if not file.filename.lower().endswith(ALLOWED_UPLOAD_SUFFIXES):
         raise HTTPException(400, "Only .pdf, .txt, and .md files are supported")
 
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    dest = config.DATA_DIR / file.filename
     content = await file.read()
+    if len(content) > MAX_UPLOAD_SIZE:
+        raise HTTPException(413, "File too large. Maximum upload size is 50 MB.")
+
+    safe_name = Path(file.filename).name
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    dest = config.DATA_DIR / safe_name
     dest.write_bytes(content)
 
     return {"saved": file.filename, "size_bytes": len(content)}

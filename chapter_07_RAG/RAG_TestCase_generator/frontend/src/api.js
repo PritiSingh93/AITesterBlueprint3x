@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://rag-testcase-backend.onrender.com'
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '')
 
 async function request(path, options = {}, retries = 2) {
   for (let attempt = 0; attempt <= retries; attempt += 1) {

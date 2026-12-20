@@ -21,7 +21,7 @@ CHROMA_DIR = _resolve_path(os.getenv("CHROMA_DIR", ""), (BACKEND_DIR / "chroma_d
 COLLECTION_NAME = os.getenv("CHROMA_COLLECTION", "langflow_ai3x_TC")
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY", "")
 MISTRAL_MODEL = os.getenv("MISTRAL_MODEL", "mistral-embed")

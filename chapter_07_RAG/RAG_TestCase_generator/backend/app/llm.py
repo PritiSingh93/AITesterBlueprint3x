@@ -1,4 +1,4 @@
-"""Test case generation via Groq (llama-3.1-8b-instant by default)."""
+"""Test case generation via Groq (openai/gpt-oss-20b by default)."""
 
 from groq import Groq
 
@@ -30,6 +30,32 @@ def get_client() -> Groq:
     return _client
 
 
+def _complete(messages: list[dict], temperature: float, max_tokens: int) -> str:
+    client = get_client()
+    models = [GROQ_MODEL]
+    if GROQ_MODEL != "openai/gpt-oss-20b":
+        models.append("openai/gpt-oss-20b")
+
+    last_error = None
+    for model in models:
+        try:
+            completion = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            return completion.choices[0].message.content
+        except Exception as exc:
+            last_error = exc
+            status = getattr(exc, "status_code", None)
+            message = str(exc).lower()
+            if status not in (404, 400) and "not found" not in message:
+                break
+
+    raise RuntimeError(f"Groq generation failed: {last_error}")
+
+
 def _build_context(chunks: list[dict]) -> str:
     parts = []
     for i, c in enumerate(chunks):
@@ -47,8 +73,7 @@ def generate_answer(question: str, chunks: list[dict]) -> str:
         "Generate the test cases using only the context above."
     )
 
-    completion = client.chat.completions.create(
-        model=GROQ_MODEL,
+    return _complete(
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
@@ -56,7 +81,6 @@ def generate_answer(question: str, chunks: list[dict]) -> str:
         temperature=0.2,
         max_tokens=2048,
     )
-    return completion.choices[0].message.content
 
 
 TABLE_SYSTEM_PROMPT = (
@@ -112,8 +136,7 @@ def generate_test_case_table(
         )
     max_tokens = min(8000, 180 * count + 300)
 
-    completion = client.chat.completions.create(
-        model=GROQ_MODEL,
+    return _complete(
         messages=[
             {"role": "system", "content": TABLE_SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
@@ -121,4 +144,3 @@ def generate_test_case_table(
         temperature=0.3,
         max_tokens=max_tokens,
     )
-    return completion.choices[0].message.content
