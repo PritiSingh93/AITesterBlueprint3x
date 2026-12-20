@@ -4,7 +4,7 @@ import { Index } from "@upstash/vector";
 const UPSTASH_URL = (process.env.UPSTASH_VECTOR_REST_URL ?? "").replace(/\/+$/, "");
 const UPSTASH_TOKEN = process.env.UPSTASH_VECTOR_REST_TOKEN ?? "";
 const GROQ_API_KEY = process.env.GROQ_API_KEY ?? "";
-const GROQ_MODEL = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+const GROQ_MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
